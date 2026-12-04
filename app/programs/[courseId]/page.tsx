@@ -1,8 +1,11 @@
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BookOpen, Layers, Calendar, Check, CheckCircle2, FileText, Wrench } from "lucide-react";
+import { BookOpen, Layers, Calendar, Check, CheckCircle2, FileText, Wrench } from "lucide-react";
+import { auth } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/db";
+import { getNavbarSection, getFooterSection } from "@/lib/site-content";
+import { SiteNavbar } from "@/components/shared/site-navbar";
+import { SiteFooter } from "@/components/shared/site-footer";
 import Course from "@/models/Course";
 import CourseContent from "@/models/CourseContent";
 
@@ -58,7 +61,10 @@ export default async function ProgramDetailPage({
   const { courseId } = await params;
   await connectToDatabase();
 
-  const [course, courseContent] = await Promise.all([
+  const [session, navbar, footer, course, courseContent] = await Promise.all([
+    auth(),
+    getNavbarSection(),
+    getFooterSection(),
     Course.findOne({ _id: courseId, active: { $ne: false } })
       .select('title description coverImage price active durationInMonths totalSessions category moduleCount createdAt')
       .lean(),
@@ -79,17 +85,7 @@ export default async function ProgramDetailPage({
 
   return (
     <>
-      <nav className="h-[60px] bg-canvas border-b border-hairline">
-        <div className="max-w-[1440px] mx-auto px-6 h-full flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 no-underline">
-            <Image src="/images/icon.png" alt="" width={28} height={28} className="object-contain" />
-            <span className="text-[14.4px] font-bold uppercase tracking-[0.144px] text-ink">e-Teaching</span>
-          </Link>
-          <Link href="/programs" className="flex items-center gap-2 text-button-sm font-bold uppercase tracking-[0.144px] text-ink no-underline hover:opacity-70 transition-opacity">
-            <ArrowLeft className="w-4 h-4" /> Back to Programs
-          </Link>
-        </div>
-      </nav>
+      <SiteNavbar user={session?.user} section={navbar} />
 
       {/* Hero section */}
       <section className="relative h-[60vh] min-h-[400px] overflow-hidden bg-surface-dark">
@@ -277,15 +273,7 @@ export default async function ProgramDetailPage({
         </div>
       </section>
 
-      <footer className="bg-surface-dark border-t border-divider-dark pt-16 pb-8 px-6">
-        <div className="max-w-[1440px] mx-auto">
-          <div className="border-t border-divider-dark pt-6 flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-[12px] text-zinc-500 font-normal">
-              &copy; {new Date().getFullYear()} e-Teaching. All rights reserved.
-            </p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter section={footer} />
     </>
   );
 }
