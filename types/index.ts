@@ -164,6 +164,7 @@ export interface ICourse {
 
 export interface IModule {
   title: string
+  description?: string
   chapters: IChapter[]
 }
 

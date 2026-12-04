@@ -23,6 +23,8 @@ function getSafeSessionImage(image?: string | null) {
   return image;
 }
 
+const MAX_AVATAR_BYTES = 10 * 1024 * 1024;
+
 interface ProfileData {
   id: string;
   name: string;
@@ -69,8 +71,27 @@ export default function ProfilePage() {
   }, [status, router]);
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast({ variant: "error", title: "Invalid file", message: "Please choose an image file." });
+      input.value = "";
+      return;
+    }
+
+    if (file.size > MAX_AVATAR_BYTES) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      toast({
+        variant: "error",
+        title: "Image too large",
+        message: `Your image is ${sizeMb} MB. Please upload an image smaller than 10 MB.`,
+      });
+      input.value = "";
+      return;
+    }
+
     setAvatarUploading(true);
     const reader = new FileReader();
     reader.onload = async () => {
@@ -81,17 +102,31 @@ export default function ProfilePage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image: b64, folder: 'avatars' }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.error) {
+          toast({
+            variant: 'error',
+            title: 'Upload failed',
+            message: data.error || 'Could not upload avatar',
+          });
+          return;
+        }
         if (data.url) {
           setAvatarPreview(data.url);
+          toast({ variant: 'success', title: 'Photo uploaded' });
         }
       } catch {
         toast({ variant: 'error', title: 'Upload failed', message: 'Could not upload avatar' });
       } finally {
         setAvatarUploading(false);
+        input.value = "";
       }
     };
-    reader.onerror = () => setAvatarUploading(false);
+    reader.onerror = () => {
+      setAvatarUploading(false);
+      input.value = "";
+      toast({ variant: 'error', title: 'Upload failed', message: 'Could not read the selected file.' });
+    };
     reader.readAsDataURL(file);
   };
 
@@ -165,18 +200,23 @@ export default function ProfilePage() {
                   </div>
                 )}
               </div>
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={avatarUploading}
-              className="flex items-center gap-2 border border-hairline-strong bg-canvas text-ink text-button-sm font-bold uppercase py-2 px-4 rounded-xs hover:bg-surface-soft transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {avatarUploading ? (
-                <div className="w-4 h-4 border-2 border-ink border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <Camera className="w-4 h-4" />
-              )}
-              {avatarUploading ? 'Uploading…' : 'Upload Photo'}
-            </button>
+            <div>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={avatarUploading}
+                className="flex items-center gap-2 border border-hairline-strong bg-canvas text-ink text-button-sm font-bold uppercase py-2 px-4 rounded-xs hover:bg-surface-soft transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {avatarUploading ? (
+                  <div className="w-4 h-4 border-2 border-ink border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Camera className="w-4 h-4" />
+                )}
+                {avatarUploading ? 'Uploading…' : 'Upload Photo'}
+              </button>
+              <p className="text-caption text-mute mt-2">
+                JPG, PNG, GIF, WEBP or AVIF &middot; Max 10 MB
+              </p>
+            </div>
             <input
               ref={fileInputRef}
               type="file"
