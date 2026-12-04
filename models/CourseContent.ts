@@ -13,6 +13,7 @@ const ChapterSchema = new Schema({
 
 const ModuleSchema = new Schema({
   title: { type: String, required: true },
+  description: { type: String },
   chapters: [ChapterSchema],
 })
 
@@ -20,6 +21,7 @@ export interface CourseContentDocument extends Document {
   courseId: mongoose.Types.ObjectId
   content: Array<{
     title: string
+    description?: string
     chapters: Array<{
       title: string
       lessons: Array<{

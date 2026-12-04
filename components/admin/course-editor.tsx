@@ -34,6 +34,7 @@ interface Chapter {
 interface Module {
   id: string
   title: string
+  description?: string
   chapters: Chapter[]
 }
 
@@ -63,7 +64,7 @@ function createChapter(): Chapter {
 }
 
 function createModule(): Module {
-  return { id: generateId(), title: '', chapters: [createChapter()] }
+  return { id: generateId(), title: '', description: '', chapters: [createChapter()] }
 }
 
 function deserializeModules(encoded: string): Module[] {
@@ -77,6 +78,7 @@ function normalizeContent(raw: Record<string, unknown>[]): Module[] {
   return raw.map((m: Record<string, unknown>) => ({
     id: (m.id ?? (m._id as string)?.toString?.() ?? generateId()) as string,
     title: m.title as string,
+    description: (m.description as string) ?? '',
     chapters: ((m.chapters as Record<string, unknown>[]) ?? []).map((ch: Record<string, unknown>) => ({
       id: (ch.id ?? (ch._id as string)?.toString?.() ?? generateId()) as string,
       title: ch.title as string,
@@ -234,6 +236,7 @@ export default function CourseEditor({ courseId }: { courseId: string }) {
     return modules.map((m) => ({
       id: m.id,
       title: m.title,
+      description: m.description,
       chapters: m.chapters.map((ch) => ({
         id: ch.id,
         title: ch.title,
@@ -444,6 +447,19 @@ export default function CourseEditor({ courseId }: { courseId: string }) {
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   )}
+                </div>
+                <div className="ml-6 mb-2">
+                  <input
+                    type="text"
+                    value={mod.description ?? ''}
+                    onChange={(e) => {
+                      const updated = { ...course }
+                      updated.content[mi].description = e.target.value
+                      setCourse(updated)
+                    }}
+                    placeholder="Module description (optional)"
+                    className="w-full bg-transparent border-none text-caption text-mute focus:outline-none placeholder:text-mute/50"
+                  />
                 </div>
                 <div className="ml-6 space-y-1 border-l border-hairline pl-3">
                   {mod.chapters.map((chap, ci) => (

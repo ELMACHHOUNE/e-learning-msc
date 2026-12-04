@@ -1,13 +1,17 @@
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BookOpen, Layers, Calendar } from "lucide-react";
+import { BookOpen, Layers, Calendar, Check, CheckCircle2, FileText, Wrench } from "lucide-react";
+import { auth } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/db";
+import { getNavbarSection, getFooterSection } from "@/lib/site-content";
+import { SiteNavbar } from "@/components/shared/site-navbar";
+import { SiteFooter } from "@/components/shared/site-footer";
 import Course from "@/models/Course";
 import CourseContent from "@/models/CourseContent";
 
 interface ContentModule {
   title: string
+  description?: string
   chapters: Array<{
     title: string
     lessons: Array<{
@@ -18,6 +22,37 @@ interface ContentModule {
   }>
 }
 
+function plainText(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function moduleTitle(module: ContentModule): string {
+  const stripped = module.title.replace(/^\s*module\s+\d+\s*[:.\-–]\s*/i, '').trim()
+  return stripped || module.title
+}
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? '' : 's'}`
+}
+
+function describeModule(module: ContentModule): string {
+  const explicit = module.description?.trim()
+  if (explicit) return explicit
+
+  const lessons = module.chapters.flatMap((chapter) => chapter.lessons ?? [])
+  const first = lessons.find((lesson) => plainText(lesson.content).length > 0)
+  if (!first) {
+    return 'A focused module of guided lessons, checkpoints, and hands-on practice.'
+  }
+
+  const text = plainText(first.content)
+  return text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text
+}
+
 export default async function ProgramDetailPage({
   params,
 }: {
@@ -26,7 +61,10 @@ export default async function ProgramDetailPage({
   const { courseId } = await params;
   await connectToDatabase();
 
-  const [course, courseContent] = await Promise.all([
+  const [session, navbar, footer, course, courseContent] = await Promise.all([
+    auth(),
+    getNavbarSection(),
+    getFooterSection(),
     Course.findOne({ _id: courseId, active: { $ne: false } })
       .select('title description coverImage price active durationInMonths totalSessions category moduleCount createdAt')
       .lean(),
@@ -47,17 +85,7 @@ export default async function ProgramDetailPage({
 
   return (
     <>
-      <nav className="h-[60px] bg-canvas border-b border-hairline">
-        <div className="max-w-[1440px] mx-auto px-6 h-full flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 no-underline">
-            <Image src="/images/icon.png" alt="" width={28} height={28} className="object-contain" />
-            <span className="text-[14.4px] font-bold uppercase tracking-[0.144px] text-ink">e-Teaching</span>
-          </Link>
-          <Link href="/programs" className="flex items-center gap-2 text-button-sm font-bold uppercase tracking-[0.144px] text-ink no-underline hover:opacity-70 transition-opacity">
-            <ArrowLeft className="w-4 h-4" /> Back to Programs
-          </Link>
-        </div>
-      </nav>
+      <SiteNavbar user={session?.user} section={navbar} />
 
       {/* Hero section */}
       <section className="relative h-[60vh] min-h-[400px] overflow-hidden bg-surface-dark">
@@ -139,57 +167,87 @@ export default async function ProgramDetailPage({
       </section>
 
       {/* Curriculum */}
-      <section className="bg-surface-soft py-16">
+      <section className="bg-surface-soft py-16 md:py-20">
         <div className="max-w-[1440px] mx-auto px-6">
-          <h2 className="text-heading-lg text-ink font-bold uppercase leading-[0.95] mb-10">
-            Curriculum
-          </h2>
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-10">
+            <div>
+              <p className="text-[10px] font-bold text-mute uppercase tracking-[0.2em] mb-3">
+                Learning Path
+              </p>
+              <h2 className="text-heading-lg text-ink font-bold uppercase leading-[0.95]">
+                Curriculum
+              </h2>
+            </div>
+            <p className="text-body-sm text-mute max-w-[420px] leading-relaxed">
+              A module-by-module overview of the program. Each module blends guided
+              lessons, checkpoints, and hands-on workshops.
+            </p>
+          </div>
 
-          <div className="grid gap-4">
-            {content.map((module, mi) => (
-              <div key={mi} className="border border-hairline bg-canvas overflow-hidden">
-                <div className="bg-surface-soft px-6 py-4 border-b border-hairline">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-button-md font-bold uppercase tracking-[0.144px] text-ink">
-                      Module {mi + 1}: {module.title}
+          {content.length === 0 ? (
+            <div className="border border-hairline bg-canvas p-10 text-center">
+              <p className="text-body-md text-mute">
+                The curriculum for this program is being finalized.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {content.map((module, mi) => {
+                const chapters = module.chapters ?? []
+                const lessons = chapters.flatMap((chapter) => chapter.lessons ?? [])
+                const checkpoints = lessons.filter((lesson) => lesson.type === "checkpoint").length
+                const workshops = lessons.filter((lesson) => lesson.type === "workshop").length
+
+                return (
+                  <article
+                    key={mi}
+                    className="group relative flex flex-col border border-hairline bg-canvas p-6 transition-colors hover:border-ink"
+                  >
+                    <div className="flex items-start justify-between gap-4 mb-5">
+                      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center bg-ink text-on-dark text-button-md font-bold">
+                        {String(mi + 1).padStart(2, "0")}
+                      </span>
+                      <span className="text-caption uppercase tracking-[0.18em] font-bold text-mute">
+                        Module
+                      </span>
+                    </div>
+
+                    <h3 className="text-heading-md font-bold uppercase leading-[1.05] text-ink mb-3">
+                      {moduleTitle(module)}
                     </h3>
-                    <span className="text-caption text-mute">
-                      {module.chapters.reduce((s, c) => s + (c.lessons?.length ?? 0), 0)} lessons
-                    </span>
-                  </div>
-                </div>
-                <div className="divide-y divide-hairline">
-                  {module.chapters.map((chapter, ci) => (
-                    <div key={ci} className="px-6 py-3">
-                      <p className="text-body-sm font-600 text-charcoal mb-2">
-                        {chapter.title}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {chapter.lessons?.map((lesson, li) => (
-                          <span
-                            key={li}
-                            className={`text-caption uppercase tracking-[0.08em] font-bold px-2 py-0.5 rounded-[2px] ${
-                              lesson.type === "checkpoint"
-                                ? "bg-warning/20 text-warning"
-                                : lesson.type === "workshop"
-                                  ? "bg-primary text-on-primary"
-                                  : "bg-surface-soft text-charcoal"
-                            }`}
-                          >
-                            {lesson.type === "checkpoint"
-                              ? "Checkpoint"
-                              : lesson.type === "workshop"
-                                ? "Workshop"
-                                : lesson.title}
+                    <p className="text-body-sm text-mute leading-relaxed line-clamp-3">
+                      {describeModule(module)}
+                    </p>
+
+                    <div className="mt-auto pt-5">
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-hairline pt-4 text-caption text-charcoal">
+                        <span className="inline-flex items-center gap-1.5">
+                          <BookOpen className="h-3.5 w-3.5 text-mute" />
+                          {plural(chapters.length, "chapter")}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <FileText className="h-3.5 w-3.5 text-mute" />
+                          {plural(lessons.length, "lesson")}
+                        </span>
+                        {checkpoints > 0 && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-mute" />
+                            {plural(checkpoints, "checkpoint")}
                           </span>
-                        ))}
+                        )}
+                        {workshops > 0 && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Wrench className="h-3.5 w-3.5 text-mute" />
+                            {plural(workshops, "workshop")}
+                          </span>
+                        )}
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
         </div>
       </section>
 
@@ -205,7 +263,7 @@ export default async function ProgramDetailPage({
             </p>
           </div>
           <a
-            href="https://wa.me/212649455082?text=I%20want%20to%20enroll%20in%20the%20program:%20${encodeURIComponent(course.title)}"
+            href={`https://wa.me/212649455082?text=${encodeURIComponent(`I want to enroll in the program: ${course.title}`)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="bg-surface-dark text-on-dark text-button-md font-bold uppercase tracking-[0.144px] py-4 px-8 rounded-[2px] hover:bg-surface-deep transition-colors whitespace-nowrap h-fit no-underline shrink-0 inline-flex items-center gap-2"
@@ -215,23 +273,7 @@ export default async function ProgramDetailPage({
         </div>
       </section>
 
-      <footer className="bg-surface-dark border-t border-divider-dark pt-16 pb-8 px-6">
-        <div className="max-w-[1440px] mx-auto">
-          <div className="border-t border-divider-dark pt-6 flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-[12px] text-zinc-500 font-normal">
-              &copy; {new Date().getFullYear()} e-Teaching. All rights reserved.
-            </p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter section={footer} />
     </>
-  );
-}
-
-function Check({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
   );
 }

@@ -1,5 +1,6 @@
 export { Navbar } from './navbar'
 export { SiteNavbar } from './site-navbar'
+export { SiteFooter } from './site-footer'
 export { ChatSupport } from './chat-support'
 export { SidebarNavigation } from './sidebar-navigation'
 export { InstructorGuard } from './instructor-guard'
