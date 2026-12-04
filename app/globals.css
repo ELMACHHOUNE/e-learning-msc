@@ -138,3 +138,27 @@
   --color-info: #6aacd9;
   --color-link: #82b0f5;
 }
+
+.about-lookbook-stage {
+  --ffl-stage: #f7f7f7;
+}
+
+.dark .about-lookbook-stage {
+  --ffl-stage: #000000;
+}
+
+.about-lookbook-stage .ffl-hint {
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.about-lookbook-stage .ffl-hint:hover {
+  color: #000000;
+}
+
+.dark .about-lookbook-stage .ffl-hint {
+  color: rgba(223, 243, 246, 0.62);
+}
+
+.dark .about-lookbook-stage .ffl-hint:hover {
+  color: #f1fbfc;
+}

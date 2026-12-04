@@ -208,7 +208,10 @@ export const DEFAULT_TECH_STACK_SECTION: ITechStackSection = {
 export const DEFAULT_NAVBAR_SECTION: INavbarSection = {
   brandName: 'e-Teaching',
   brandImage: '/images/icon.png',
-  navLinks: [{ label: 'Programs', href: '/programs' }],
+  navLinks: [
+    { label: 'Programs', href: '/programs' },
+    { label: 'About', href: '/about' },
+  ],
 }
 
 export const DEFAULT_FOOTER_SECTION: IFooterSection = {

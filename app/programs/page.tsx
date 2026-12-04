@@ -2,11 +2,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/db";
+import { getNavbarSection } from "@/lib/site-content";
+import { SiteNavbar } from "@/components/shared/site-navbar";
 import Course from "@/models/Course";
 
 export default async function ProgramsPage() {
-  const [session, courses] = await Promise.all([
+  const [session, navbar, courses] = await Promise.all([
     auth(),
+    getNavbarSection(),
     connectToDatabase().then(() =>
       Course.aggregate([
         { $match: { active: { $ne: false } } },
@@ -30,41 +33,7 @@ export default async function ProgramsPage() {
 
   return (
     <>
-      <nav className="h-[60px] bg-canvas border-b border-hairline">
-        <div className="max-w-[1440px] mx-auto px-6 h-full flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 no-underline">
-            <Image src="/images/icon.png" alt="" width={28} height={28} className="object-contain" />
-            <span className="text-[14.4px] font-bold uppercase tracking-[0.144px] text-ink">e-Teaching</span>
-          </Link>
-          <div className="hidden md:flex items-center gap-8">
-            <Link href="/programs" className="text-[14.4px] font-bold uppercase tracking-[0.144px] text-ink no-underline hover:opacity-70 transition-opacity">
-              Programs
-            </Link>
-          </div>
-          {session?.user ? (
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-2 border border-hairline-strong bg-canvas text-ink text-xs uppercase font-bold py-2 px-4 rounded-[2px] no-underline hover:bg-surface-soft transition-colors"
-            >
-              {session.user.image ? (
-                <Image src={session.user.image} alt="" width={20} height={20} className="w-5 h-5 rounded-full object-cover" />
-              ) : (
-                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center font-700 text-button-sm text-on-primary">
-                  {session.user.name?.charAt(0)?.toUpperCase() ?? 'U'}
-                </div>
-              )}
-              Dashboard
-            </Link>
-          ) : (
-            <Link
-              href="/login"
-              className="border border-hairline-strong bg-canvas text-ink text-xs uppercase font-bold py-2 px-4 rounded-[2px] no-underline hover:bg-surface-soft transition-colors"
-            >
-              Login
-            </Link>
-          )}
-        </div>
-      </nav>
+      <SiteNavbar user={session?.user} section={navbar} />
 
       <section className="relative h-[70vh] min-h-[500px] overflow-hidden bg-surface-dark">
         <video
