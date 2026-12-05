@@ -161,7 +161,7 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
         el.style.marginLeft = 'auto'
         el.style.marginRight = 'auto'
       }
-      if (el.tagName.toLowerCase() === 'DIV') {
+      if (el.tagName.toLowerCase() === 'div') {
         el.style.height = '0'
         el.style.paddingBottom = height
       } else {
@@ -308,14 +308,14 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
             onChange={(e) => applyMediaStyle({ height: e.target.value })}
             className="h-8 border border-hairline bg-canvas text-[11px] text-ink px-2"
           >
-            {selectedMedia.el.tagName.toLowerCase() === 'IMG' ? (
+            {selectedMedia.el.tagName.toLowerCase() === 'img' ? (
               <>
                 <option value="auto">Auto</option>
                 <option value="200px">200px</option>
                 <option value="320px">320px</option>
                 <option value="480px">480px</option>
               </>
-            ) : selectedMedia.el.tagName.toLowerCase() === 'DIV' ? (
+            ) : selectedMedia.el.tagName.toLowerCase() === 'div' ? (
               <>
                 <option value="56.25%">16:9</option>
                 <option value="75%">4:3</option>
