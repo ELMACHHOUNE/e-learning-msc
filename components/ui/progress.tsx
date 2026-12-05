@@ -11,7 +11,7 @@ interface ProgressProps {
 }
 
 export function Progress({ value, max = 100, className, barClassName, showLabel }: ProgressProps) {
-  const percentage = Math.min(Math.round((value / max) * 100), 100)
+  const percentage = max > 0 ? Math.min(Math.max(Math.round((value / max) * 100), 0), 100) : 0
 
   return (
     <div className={cn('w-full', className)}>

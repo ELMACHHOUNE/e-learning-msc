@@ -24,6 +24,7 @@ interface RichTextEditorProps {
 
 export default function RichTextEditor({ value, onChange, placeholder }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null)
+  const lastHtmlRef = useRef(value)
   const [isFocused, setIsFocused] = useState(false)
   const [showColorPicker, setShowColorPicker] = useState(false)
   const [showImageUpload, setShowImageUpload] = useState(false)
@@ -32,6 +33,14 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
   const [imagePreview, setImagePreview] = useState<string | null>(null)
   const [imageUrl, setImageUrl] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [selectedMedia, setSelectedMedia] = useState<{
+    type: 'image' | 'video'
+    el: HTMLElement
+    width: string
+    height: string
+    align: 'left' | 'center' | 'right'
+    canResizeHeight: boolean
+  } | null>(null)
 
   function focusEditor() {
     if (!editorRef.current) return
@@ -46,38 +55,141 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
     }
   }
 
+  const emitChange = useCallback(() => {
+    if (!editorRef.current) return
+    const html = editorRef.current.innerHTML
+    lastHtmlRef.current = html
+    onChange(html)
+  }, [onChange])
+
   function insertHtml(html: string) {
     focusEditor()
     document.execCommand('insertHTML', false, html)
-    if (editorRef.current) {
-      const event = new Event('input', { bubbles: true })
-      editorRef.current.dispatchEvent(event)
-    }
+    emitChange()
   }
 
   useEffect(() => {
-    if (editorRef.current && editorRef.current.innerHTML !== value) {
-      if (!value) {
-        editorRef.current.innerHTML = ''
-      } else if (editorRef.current.innerHTML !== value) {
-        editorRef.current.innerHTML = value
-      }
+    if (!editorRef.current) return
+    if (value === lastHtmlRef.current) return
+    if (editorRef.current.innerHTML === value) {
+      lastHtmlRef.current = value
+      return
     }
+    editorRef.current.innerHTML = value || ''
+    lastHtmlRef.current = value
+    setSelectedMedia(null)
   }, [value])
 
-  const exec = useCallback((command: string, value?: string) => {
-    document.execCommand(command, false, value)
-    if (editorRef.current) {
-      editorRef.current.focus()
-      const event = new Event('input', { bubbles: true })
-      editorRef.current.dispatchEvent(event)
-    }
-  }, [])
+  const exec = useCallback((command: string, val?: string) => {
+    document.execCommand(command, false, val)
+    editorRef.current?.focus()
+    emitChange()
+  }, [emitChange])
 
   const handleInput = useCallback(() => {
-    if (editorRef.current) {
-      onChange(editorRef.current.innerHTML)
+    emitChange()
+  }, [emitChange])
+
+  const getMediaElement = useCallback((target: EventTarget | null) => {
+    const node = target as HTMLElement | null
+    if (!node) return null
+    const media = node.closest?.('[data-media="image"], [data-media="video"]') as HTMLElement | null
+    if (media && editorRef.current?.contains(media)) return media
+    const el = node.closest?.('img, iframe, video') as HTMLElement | null
+    if (!el || !editorRef.current?.contains(el)) return null
+    if (el.tagName.toLowerCase() === 'iframe') {
+      const wrapper = el.parentElement as HTMLElement | null
+      if (wrapper && editorRef.current.contains(wrapper)) return wrapper
     }
+    return el
+  }, [])
+
+  const readAlign = useCallback((el: HTMLElement): 'left' | 'center' | 'right' => {
+    const ml = el.style.marginLeft || ''
+    const mr = el.style.marginRight || ''
+    if ((ml === '0px' || ml === '0') && (mr === 'auto')) return 'left'
+    if (ml === 'auto' && (mr === '0px' || mr === '0')) return 'right'
+    if (ml === 'auto' && mr === 'auto') return 'center'
+    const m = el.style.margin || ''
+    if (m.includes('auto')) {
+      if (m.startsWith('0 ') || m.startsWith('0px ')) return 'center'
+      return 'center'
+    }
+    return 'center'
+  }, [])
+
+  const syncSelectedMedia = useCallback((el: HTMLElement | null) => {
+    if (!el) {
+      setSelectedMedia(null)
+      return
+    }
+    const type = el.tagName.toLowerCase() === 'img' ? 'image' : 'video'
+    const wrapper = (el.tagName.toLowerCase() === 'iframe' ? (el.parentElement as HTMLElement | null) : null)
+    const target = wrapper && wrapper.style.paddingBottom ? wrapper : el
+    const widthRaw = target.style.width || '100%'
+    const isIframeWrapper = target.tagName.toLowerCase() === 'div'
+    const heightRaw = isIframeWrapper ? (target.style.paddingBottom || '56.25%') : (target.style.height || 'auto')
+    setSelectedMedia({
+      type,
+      el: target,
+      width: widthRaw,
+      height: heightRaw,
+      align: readAlign(target),
+      canResizeHeight: true,
+    })
+  }, [readAlign])
+
+  const applyMediaStyle = useCallback((patch: { width?: string; height?: string; align?: 'left' | 'center' | 'right' }) => {
+    setSelectedMedia((current) => {
+      if (!current || !editorRef.current?.contains(current.el)) return null
+      const el = current.el
+      const width = patch.width ?? current.width
+      const height = patch.height ?? current.height
+      const align = patch.align ?? current.align
+      el.style.width = width
+      el.style.maxWidth = '100%'
+      el.style.display = 'block'
+      el.style.marginTop = el.style.marginTop || '16px'
+      el.style.marginBottom = el.style.marginBottom || '16px'
+      if (align === 'left') {
+        el.style.marginLeft = '0px'
+        el.style.marginRight = 'auto'
+      } else if (align === 'right') {
+        el.style.marginLeft = 'auto'
+        el.style.marginRight = '0px'
+      } else {
+        el.style.marginLeft = 'auto'
+        el.style.marginRight = 'auto'
+      }
+      if (el.tagName.toLowerCase() === 'div') {
+        el.style.height = '0'
+        el.style.paddingBottom = height
+      } else {
+        el.style.height = height === 'auto' ? 'auto' : height
+      }
+      const html = editorRef.current.innerHTML
+      lastHtmlRef.current = html
+      onChange(html)
+      return { ...current, width, height, align }
+    })
+  }, [onChange])
+
+  const moveSelectedMedia = useCallback((direction: 'up' | 'down') => {
+    setSelectedMedia((current) => {
+      if (!current || !editorRef.current?.contains(current.el)) return null
+      const el = current.el
+      const sibling = direction === 'up' ? el.previousElementSibling : el.nextElementSibling
+      if (!sibling) return current
+      if (direction === 'up') {
+        el.parentElement?.insertBefore(el, sibling)
+      } else {
+        el.parentElement?.insertBefore(sibling, el)
+      }
+      const html = editorRef.current.innerHTML
+      lastHtmlRef.current = html
+      onChange(html)
+      return { ...current }
+    })
   }, [onChange])
 
   const insertVideo = useCallback(() => {
@@ -88,11 +200,11 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
       /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]+)/
     )
     if (ytMatch) {
-      html = `<div style="position:relative;padding-bottom:56.25%;height:0;margin:12px 0">
-<iframe src="https://www.youtube.com/embed/${ytMatch[1]}" style="position:absolute;top:0;left:0;width:100%;height:100%" frameborder="0" allowfullscreen></iframe>
+      html = `<div data-media="video" style="position:relative;padding-bottom:56.25%;height:0;margin:16px auto;width:100%;max-width:100%;display:block">
+<iframe src="https://www.youtube.com/embed/${ytMatch[1]}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allowfullscreen></iframe>
 </div>`
     } else {
-      html = `<video src="${url}" controls style="max-width:100%;display:block;margin:12px 0"></video>`
+      html = `<video data-media="video" src="${url}" controls style="width:100%;max-width:100%;display:block;margin:16px auto"></video>`
     }
     insertHtml(html)
     setVideoUrl('')
@@ -163,13 +275,91 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         onPaste={handlePaste}
+        onClick={(e) => syncSelectedMedia(getMediaElement(e.target))}
         className={cn(
-          'min-h-[300px] max-h-[600px] overflow-y-auto px-4 py-3 text-body-md text-ink focus:outline-none leading-relaxed cursor-text',
+          'md-content min-h-[300px] max-h-[600px] overflow-y-auto px-4 py-3 text-body-md text-ink focus:outline-none leading-relaxed cursor-text',
           !value && isFocused === false && 'before:content-[attr(data-placeholder)] before:text-mute/50 before:pointer-events-none'
         )}
         data-placeholder={placeholder || 'Type your content here...'}
         style={{ whiteSpace: 'pre-wrap' }}
       />
+
+      {selectedMedia && (
+        <div className="border-t border-hairline px-3 py-2 bg-surface-soft flex flex-wrap items-center gap-2">
+          <span className="text-caption text-ink uppercase tracking-[0.08em] font-600">
+            {selectedMedia.type} settings
+          </span>
+          <label className="text-caption text-mute">Width</label>
+          <select
+            value={selectedMedia.width}
+            onChange={(e) => applyMediaStyle({ width: e.target.value })}
+            className="h-8 border border-hairline bg-canvas text-[11px] text-ink px-2"
+          >
+            <option value="25%">25%</option>
+            <option value="40%">40%</option>
+            <option value="50%">50%</option>
+            <option value="60%">60%</option>
+            <option value="75%">75%</option>
+            <option value="100%">100%</option>
+          </select>
+          <label className="text-caption text-mute">Height</label>
+          <select
+            value={selectedMedia.height}
+            onChange={(e) => applyMediaStyle({ height: e.target.value })}
+            className="h-8 border border-hairline bg-canvas text-[11px] text-ink px-2"
+          >
+            {selectedMedia.el.tagName.toLowerCase() === 'img' ? (
+              <>
+                <option value="auto">Auto</option>
+                <option value="200px">200px</option>
+                <option value="320px">320px</option>
+                <option value="480px">480px</option>
+              </>
+            ) : selectedMedia.el.tagName.toLowerCase() === 'div' ? (
+              <>
+                <option value="56.25%">16:9</option>
+                <option value="75%">4:3</option>
+                <option value="100%">1:1</option>
+              </>
+            ) : (
+              <>
+                <option value="auto">Auto</option>
+                <option value="240px">240px</option>
+                <option value="360px">360px</option>
+                <option value="480px">480px</option>
+              </>
+            )}
+          </select>
+          <label className="text-caption text-mute">Position</label>
+          <select
+            value={selectedMedia.align}
+            onChange={(e) => applyMediaStyle({ align: e.target.value as 'left' | 'center' | 'right' })}
+            className="h-8 border border-hairline bg-canvas text-[11px] text-ink px-2"
+          >
+            <option value="left">Left</option>
+            <option value="center">Center</option>
+            <option value="right">Right</option>
+          </select>
+          <button
+            onClick={() => moveSelectedMedia('up')}
+            className="border border-hairline-strong bg-canvas text-ink text-button-sm font-bold uppercase px-3 py-1.5 cursor-pointer hover:bg-surface-soft transition-colors"
+          >
+            Move up
+          </button>
+          <button
+            onClick={() => moveSelectedMedia('down')}
+            className="border border-hairline-strong bg-canvas text-ink text-button-sm font-bold uppercase px-3 py-1.5 cursor-pointer hover:bg-surface-soft transition-colors"
+          >
+            Move down
+          </button>
+          <button
+            onClick={() => { selectedMedia.el.remove(); setSelectedMedia(null); handleInput() }}
+            className="ml-auto border border-hairline-strong bg-canvas text-ink text-button-sm font-bold uppercase px-3 py-1.5 cursor-pointer hover:bg-surface-soft transition-colors"
+          >
+            Remove
+          </button>
+        </div>
+      )}
 
       {/* Image upload modal (inline) */}
       {showImageUpload && (
@@ -192,7 +382,7 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
                     onClick={() => {
                       if (imagePreview) {
                         insertHtml(
-                          `<img src="${imagePreview}" alt="" style="max-width:100%;height:auto;display:block;margin:12px auto" />`
+                          `<img src="${imagePreview}" alt="" data-media="image" style="width:100%;max-width:100%;height:auto;display:block;margin:16px auto" />`
                         )
                       }
                       setImagePreview(null)
@@ -248,7 +438,7 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
               onClick={() => {
                 if (imageUrl.trim()) {
                   insertHtml(
-                    `<img src="${imageUrl.trim()}" alt="" style="max-width:100%;height:auto;display:block;margin:12px auto" />`
+                    `<img src="${imageUrl.trim()}" alt="" data-media="image" style="width:100%;max-width:100%;height:auto;display:block;margin:16px auto" />`
                   )
                 }
                 setImageUrl('')
