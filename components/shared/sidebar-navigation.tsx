@@ -142,6 +142,51 @@ export function SidebarNavigation({
     );
   };
 
+  const query = searchQuery.trim().toLowerCase();
+  const filteredModules = query
+    ? modules
+        .map((mod, moduleIndex) => {
+          const moduleMatch = mod.title.toLowerCase().includes(query);
+          const chapters = mod.chapters
+            .map((ch, chapterIndex) => {
+              const chapterMatch = ch.title.toLowerCase().includes(query);
+              const lessons = ch.lessons
+                .map((lesson, lessonIndex) => ({ lesson, lessonIndex }))
+                .filter(
+                  ({ lesson }) =>
+                    moduleMatch ||
+                    chapterMatch ||
+                    lesson.title.toLowerCase().includes(query),
+                );
+              return { ch, chapterIndex, chapterMatch, lessons };
+            })
+            .filter(
+              ({ chapterMatch, lessons, ch }) =>
+                moduleMatch ||
+                chapterMatch ||
+                lessons.length > 0 ||
+                ch.title.toLowerCase().includes(query),
+            );
+          return { mod, moduleIndex, moduleMatch, chapters };
+        })
+        .filter(
+          ({ moduleMatch, chapters }) => moduleMatch || chapters.length > 0,
+        )
+    : modules.map((mod, moduleIndex) => ({
+        mod,
+        moduleIndex,
+        moduleMatch: false,
+        chapters: mod.chapters.map((ch, chapterIndex) => ({
+          ch,
+          chapterIndex,
+          chapterMatch: false,
+          lessons: ch.lessons.map((lesson, lessonIndex) => ({
+            lesson,
+            lessonIndex,
+          })),
+        })),
+      }));
+
   if (collapsed) {
     return (
       <div className="w-16 border-r border-hairline h-full flex flex-col bg-canvas">
@@ -203,8 +248,13 @@ export function SidebarNavigation({
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        {modules.map((mod, moduleIndex) => {
-          const isModOpen = expandedModules.includes(mod.title);
+        {filteredModules.length === 0 && (
+          <div className="px-lg py-lg text-caption text-mute">
+            No results found.
+          </div>
+        )}
+        {filteredModules.map(({ mod, moduleIndex, chapters }) => {
+          const isModOpen = query ? true : expandedModules.includes(mod.title);
           const isModuleSelected = selectedModuleIndex === moduleIndex;
           return (
             <div key={mod.title} className="border-b border-hairline">
@@ -234,8 +284,10 @@ export function SidebarNavigation({
                     exit={{ height: 0, opacity: 0 }}
                     className="overflow-hidden"
                   >
-                    {mod.chapters.map((ch, chapterIndex) => {
-                      const isChOpen = expandedChapters.includes(ch.title);
+                    {chapters.map(({ ch, chapterIndex, lessons }) => {
+                      const isChOpen = query
+                        ? true
+                        : expandedChapters.includes(ch.title);
                       const isChapterSelected =
                         selectedModuleIndex === moduleIndex &&
                         selectedChapterIndex === chapterIndex;
@@ -267,7 +319,7 @@ export function SidebarNavigation({
                                 exit={{ height: 0 }}
                                 className="overflow-hidden"
                               >
-                                {ch.lessons.map((lesson, lessonIndex) => {
+                                {lessons.map(({ lesson, lessonIndex }) => {
                                   const Icon = typeIcons[lesson.type];
                                   const isLessonSelected =
                                     selectedModuleIndex === moduleIndex &&
