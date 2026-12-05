@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import DOMPurify from "dompurify";
 import { SidebarNavigation } from "@/components/shared/sidebar-navigation";
 import { Badge } from "@/components/ui";
@@ -9,6 +9,8 @@ import {
   FileText,
   ChevronLeft,
   ChevronRight,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import LogoSpinner from "@/components/shared/logo-spinner";
 import { htmlToPlainText } from "@/lib/utils";
@@ -54,6 +56,55 @@ export default function CourseDetailPage({
   const [selectedModuleIndex, setSelectedModuleIndex] = useState(0);
   const [selectedChapterIndex, setSelectedChapterIndex] = useState(0);
   const [selectedLessonIndex, setSelectedLessonIndex] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const readerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(document.fullscreenElement === readerRef.current);
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFocusMode(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [focusMode]);
+
+  const toggleFullscreen = async () => {
+    if (focusMode) {
+      setFocusMode(false);
+      return;
+    }
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (!readerRef.current) {
+        return;
+      } else if (!document.fullscreenEnabled) {
+        setFocusMode(true);
+      } else {
+        await readerRef.current.requestFullscreen();
+      }
+    } catch (e) {
+      console.warn("Native fullscreen unavailable, using focus mode:", e);
+      setFocusMode(true);
+    }
+  };
+
+  const focusActive = isFullscreen || focusMode;
 
   useEffect(() => {
     async function fetchCourse() {
@@ -177,39 +228,61 @@ export default function CourseDetailPage({
         />
       </div>
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <div className="flex items-center gap-2 lg:gap-4 px-md lg:px-xxl py-lg border-b border-hairline bg-canvas overflow-x-auto">
-          {[
-            { id: "courses" as const, label: "Courses", icon: BookOpen },
-            { id: "assessment" as const, label: "Assessment", icon: FileText },
-            {
-              id: "resources" as const,
-              label: "These Resources Can Help You",
-              icon: FileText,
-            },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-lg py-sm text-button-sm bg-transparent border-none cursor-pointer transition-colors rounded-pill shrink-0 whitespace-nowrap ${
-                  isActive
-                    ? "bg-surface-dark text-on-dark dark:bg-primary dark:text-on-primary"
-                    : "text-charcoal hover:text-ink"
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {tab.label}
-              </button>
-            );
-          })}
+      <div
+        ref={readerRef}
+        className={`flex-1 flex flex-col min-w-0 bg-canvas ${
+          focusActive ? "fixed inset-0 z-[100] h-screen w-screen" : ""
+        }`}
+      >
+        <div className="flex items-center border-b border-hairline bg-canvas">
+          <div className="flex items-center gap-2 lg:gap-4 px-md lg:px-xxl py-lg overflow-x-auto flex-1 min-w-0">
+            {[
+              { id: "courses" as const, label: "Courses", icon: BookOpen },
+              { id: "assessment" as const, label: "Assessment", icon: FileText },
+              {
+                id: "resources" as const,
+                label: "These Resources Can Help You",
+                icon: FileText,
+              },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-2 px-lg py-sm text-button-sm bg-transparent border-none cursor-pointer transition-colors rounded-pill shrink-0 whitespace-nowrap ${
+                    isActive
+                      ? "bg-surface-dark text-on-dark dark:bg-primary dark:text-on-primary"
+                      : "text-charcoal hover:text-ink"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            onClick={toggleFullscreen}
+            title={focusActive ? "Exit full screen" : "Read in full screen"}
+            aria-label={focusActive ? "Exit full screen" : "Read in full screen"}
+            className="shrink-0 flex items-center gap-2 px-md lg:px-lg py-lg border-l border-hairline bg-transparent text-charcoal hover:text-ink hover:bg-surface-soft text-button-sm cursor-pointer transition-colors"
+          >
+            {focusActive ? (
+              <Minimize2 className="w-4 h-4" />
+            ) : (
+              <Maximize2 className="w-4 h-4" />
+            )}
+            <span className="hidden lg:inline">
+              {focusActive ? "Exit full screen" : "Full screen"}
+            </span>
+          </button>
         </div>
 
         {selectedModule && activeTab === "courses" && (
           <div className="flex-1 overflow-y-auto px-md lg:px-xxl py-xxl">
-            <div className="max-w-3xl mx-auto">
+            <div className="max-w-6xl mx-auto">
               <div className="mb-lg">
                 <Badge variant="new" className="mr-2">
                   Module {selectedModuleIndex + 1}
@@ -225,10 +298,10 @@ export default function CourseDetailPage({
               <div>
                 {selectedChapter ? (
                   <>
-                    <h2 className="text-heading-md text-ink font-700 mt-xxl mb-md">
+                    <h2 className="text-heading-md text-ink font-700 mt-xxl mb-lg">
                       {selectedChapter.title}
                     </h2>
-                    <div className="space-y-md">
+                    <div className="space-y-lg">
                       {selectedChapter.lessons.map((lesson, lessonIndex) => (
                         <button
                           key={lesson.id ?? lessonIndex}
@@ -288,8 +361,8 @@ export default function CourseDetailPage({
                     </div>
 
                     {selectedLesson && (
-                      <div className="mt-xl p-lg bg-surface-soft border border-hairline rounded-none">
-                        <h3 className="text-heading-sm text-ink font-700 mb-md">
+                      <div className="mt-xxl p-xl bg-surface-soft border border-hairline rounded-none">
+                        <h3 className="text-heading-sm text-ink font-700 mb-lg">
                           {selectedLesson.title}
                         </h3>
                         {selectedLesson.type !== "lesson" && (
@@ -308,7 +381,9 @@ export default function CourseDetailPage({
                           {selectedLesson.content ? (
                             <div
                               dangerouslySetInnerHTML={{
-                                __html: DOMPurify.sanitize(selectedLesson.content),
+                                __html: DOMPurify.sanitize(
+                                  selectedLesson.content,
+                                ),
                               }}
                             />
                           ) : (
