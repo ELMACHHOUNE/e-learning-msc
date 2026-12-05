@@ -164,7 +164,7 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
         onBlur={() => setIsFocused(false)}
         onPaste={handlePaste}
         className={cn(
-          'min-h-[300px] max-h-[600px] overflow-y-auto px-4 py-3 text-body-md text-ink focus:outline-none leading-relaxed cursor-text',
+          'md-content min-h-[300px] max-h-[600px] overflow-y-auto px-4 py-3 text-body-md text-ink focus:outline-none leading-relaxed cursor-text',
           !value && isFocused === false && 'before:content-[attr(data-placeholder)] before:text-mute/50 before:pointer-events-none'
         )}
         data-placeholder={placeholder || 'Type your content here...'}

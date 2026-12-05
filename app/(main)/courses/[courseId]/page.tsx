@@ -11,6 +11,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import LogoSpinner from "@/components/shared/logo-spinner";
+import { htmlToPlainText } from "@/lib/utils";
 
 interface LessonNode {
   title: string;
@@ -221,7 +222,7 @@ export default function CourseDetailPage({
                 {selectedModule.title}
               </h1>
 
-              <div className="prose prose-sm max-w-none">
+              <div>
                 {selectedChapter ? (
                   <>
                     <h2 className="text-heading-md text-ink font-700 mt-xxl mb-md">
@@ -268,7 +269,7 @@ export default function CourseDetailPage({
                             </p>
                             {lesson.content && (
                               <p className="text-body-sm text-mute mt-1 line-clamp-2">
-                                {lesson.content}
+                                {htmlToPlainText(lesson.content)}
                               </p>
                             )}
                           </div>
@@ -303,7 +304,7 @@ export default function CourseDetailPage({
                             {selectedLesson.type}
                           </Badge>
                         )}
-                        <div className="prose prose-sm max-w-none">
+                        <div className="md-content">
                           {selectedLesson.content ? (
                             <div
                               dangerouslySetInnerHTML={{
