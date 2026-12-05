@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { motion } from "framer-motion";
-import { Badge } from "@/components/ui";
+import { Badge, Progress } from "@/components/ui";
 import LogoSpinner from "@/components/shared/logo-spinner";
 import { CertificateDialog } from "@/components/certificate/certificate-dialog";
 import type { CertificateData } from "@/types/certificate";
@@ -54,6 +54,11 @@ interface DashboardData {
     studentCount?: number;
     instructorName?: string;
   }[];
+}
+
+function clampPct(value: number, total: number) {
+  if (!total || total <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((value / total) * 100)));
 }
 
 export default function DashboardPage() {
@@ -306,22 +311,10 @@ function InstructorDashboard({ data }: { data: DashboardData }) {
                     Session {guild.currentSession}/{guild.totalSessions}
                   </span>
                   <span className="text-body-sm text-charcoal">
-                    {guild.totalSessions > 0
-                      ? Math.round(
-                          (guild.currentSession / guild.totalSessions) * 100,
-                        )
-                      : 0}
-                    %
+                    {clampPct(guild.currentSession, guild.totalSessions)}%
                   </span>
                 </div>
-                <div className="h-2 bg-surface-soft rounded-none">
-                  <div
-                    className="h-full bg-primary transition-all"
-                    style={{
-                      width: `${guild.totalSessions > 0 ? (guild.currentSession / guild.totalSessions) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
+                <Progress value={clampPct(guild.currentSession, guild.totalSessions)} />
               </div>
               {guild.skillsTotal > 0 && (
                 <div className="mb-lg">
@@ -330,20 +323,13 @@ function InstructorDashboard({ data }: { data: DashboardData }) {
                       Skills: {guild.skillsAchieved} of {guild.skillsTotal}
                     </span>
                     <span className="text-body-sm text-success">
-                      {Math.round(
-                        (guild.skillsAchieved / guild.skillsTotal) * 100,
-                      )}
-                      %
+                      {clampPct(guild.skillsAchieved, guild.skillsTotal)}%
                     </span>
                   </div>
-                  <div className="h-2 bg-surface-soft rounded-none">
-                    <div
-                      className="h-full bg-success transition-all"
-                      style={{
-                        width: `${(guild.skillsAchieved / guild.skillsTotal) * 100}%`,
-                      }}
-                    />
-                  </div>
+                  <Progress
+                    value={clampPct(guild.skillsAchieved, guild.skillsTotal)}
+                    barClassName="bg-success"
+                  />
                 </div>
               )}
               <Link
@@ -568,22 +554,10 @@ function StudentDashboard({ data }: { data: DashboardData }) {
                     Session {guild.currentSession}/{guild.totalSessions}
                   </span>
                   <span className="text-body-sm text-charcoal">
-                    {guild.totalSessions > 0
-                      ? Math.round(
-                          (guild.currentSession / guild.totalSessions) * 100,
-                        )
-                      : 0}
-                    %
+                    {clampPct(guild.currentSession, guild.totalSessions)}%
                   </span>
                 </div>
-                <div className="h-2 bg-surface-soft rounded-none">
-                  <div
-                    className="h-full bg-primary transition-all"
-                    style={{
-                      width: `${guild.totalSessions > 0 ? (guild.currentSession / guild.totalSessions) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
+                <Progress value={clampPct(guild.currentSession, guild.totalSessions)} />
               </div>
               {guild.skillsTotal > 0 && (
                 <div className="mb-lg">
@@ -592,20 +566,13 @@ function StudentDashboard({ data }: { data: DashboardData }) {
                       Skills: {guild.skillsAchieved} of {guild.skillsTotal}
                     </span>
                     <span className="text-body-sm text-success">
-                      {Math.round(
-                        (guild.skillsAchieved / guild.skillsTotal) * 100,
-                      )}
-                      %
+                      {clampPct(guild.skillsAchieved, guild.skillsTotal)}%
                     </span>
                   </div>
-                  <div className="h-2 bg-surface-soft rounded-none">
-                    <div
-                      className="h-full bg-success transition-all"
-                      style={{
-                        width: `${(guild.skillsAchieved / guild.skillsTotal) * 100}%`,
-                      }}
-                    />
-                  </div>
+                  <Progress
+                    value={clampPct(guild.skillsAchieved, guild.skillsTotal)}
+                    barClassName="bg-success"
+                  />
                 </div>
               )}
               <div className="flex items-center gap-lg">
